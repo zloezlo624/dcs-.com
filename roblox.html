@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Блочный Мир 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            background: #87CEEB;
+        }
+
+        #game {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #fff;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px #000;
+            z-index: 10;
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            z-index: 10;
+        }
+
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: white;
+            box-shadow: 0 0 2px black;
+        }
+
+        #crosshair::before {
+            width: 2px;
+            height: 20px;
+            left: 9px;
+        }
+
+        #crosshair::after {
+            width: 20px;
+            height: 2px;
+            top: 9px;
+        }
+
+        #toolbar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .tool-slot {
+            width: 60px;
+            height: 60px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 3px solid #666;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .tool-slot.active {
+            border-color: #fff;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        #inventory {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            padding: 30px;
+            border: 3px solid #4a90e2;
+            border-radius: 10px;
+            z-index: 200;
+            min-width: 500px;
+        }
+
+        #inventory h2 {
+            color: #4a90e2;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        #inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 80px);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .inventory-slot {
+            width: 80px;
+            height: 80px;
+            background: rgba(50, 50, 50, 0.8);
+            border: 2px solid #666;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.2s;
+        }
+
+        .inventory-slot:hover {
+            border-color: #4a90e2;
+            background: rgba(74, 144, 226, 0.2);
+        }
+
+        .inventory-slot.selected {
+            border-color: #fff;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .inventory-slot .block-preview {
+            width: 50px;
+            height: 50px;
+            margin-bottom: 5px;
+        }
+
+        .inventory-slot .block-name {
+            font-size: 10px;
+            color: #ccc;
+            text-align: center;
+        }
+
+        #inventory-info {
+            color: #aaa;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        #instructions {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border: 3px solid #4a90e2;
+            text-align: center;
+            color: #fff;
+            z-index: 100;
+            border-radius: 10px;
+        }
+
+        #instructions h2 {
+            margin-bottom: 20px;
+            color: #4a90e2;
+            font-size: 32px;
+        }
+
+        #instructions p {
+            margin: 10px 0;
+            font-size: 16px;
+        }
+
+        button {
+            margin-top: 20px;
+            padding: 15px 40px;
+            font-size: 18px;
+            background: #4a90e2;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 5px;
+        }
+
+        button:hover {
+            background: #357abd;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @keyframes damage-flash {
+            0%, 100% { filter: brightness(1); }
+            50% { filter: brightness(0.5) sepia(1) hue-rotate(-50deg) saturate(5); }
+        }
+
+        #chat-container {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            width: 400px;
+            z-index: 15;
+        }
+
+        #chat-messages {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-bottom: 10px;
+            display: none;
+        }
+
+        #chat-messages.visible {
+            display: block;
+        }
+
+        .chat-message {
+            color: #fff;
+            font-size: 14px;
+            margin: 5px 0;
+            text-shadow: 1px 1px 2px #000;
+            animation: fadeIn 0.3s;
+        }
+
+        .chat-message.system {
+            color: #ffcc00;
+        }
+
+        .chat-message.player {
+            color: #4a90e2;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        #chat-input-container {
+            display: none;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        #chat-input-container.visible {
+            display: block;
+        }
+
+        #chat-input {
+            width: 100%;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #4a90e2;
+            border-radius: 3px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        #chat-input:focus {
+            border-color: #fff;
+        }
+
+        #multiplayer-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            padding: 30px;
+            border: 3px solid #4a90e2;
+            border-radius: 10px;
+            z-index: 150;
+            min-width: 400px;
+            display: none;
+        }
+
+        #multiplayer-panel h3 {
+            color: #4a90e2;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        #multiplayer-panel input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #4a90e2;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        #multiplayer-panel button {
+            width: 100%;
+            margin: 5px 0;
+        }
+
+        .mp-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .mp-buttons button {
+            flex: 1;
+        }
+
+        #my-peer-id {
+            background: rgba(74, 144, 226, 0.2);
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            word-break: break-all;
+            color: #4a90e2;
+            text-align: center;
+        }
+
+        #player-info {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 5px;
+            color: #fff;
+            font-size: 14px;
+            z-index: 10;
+            min-width: 200px;
+            display: none;
+        }
+
+        #player-info.visible {
+            display: block;
+        }
+
+        #player-info div {
+            margin: 5px 0;
+        }
+
+        #player-info .label {
+            color: #4a90e2;
+            font-weight: bold;
+        }
+
+        #player-info .value {
+            color: #fff;
+            word-break: break-all;
+        }
+
+        #player-nickname-input {
+            text-align: center;
+        }
+
+        #player-nickname-input:focus {
+            outline: none;
+            border-color: #fff;
+        }
+
+        #camera-mode {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #fff;
+            font-size: 16px;
+            text-shadow: 2px 2px 4px #000;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="game">
+        <div id="ui">
+            <div id="mode-display" style="color: #ffcc00; font-size: 20px; font-weight: bold; margin-bottom: 10px;"></div>
+            <div>WASD - движение | Shift - бег | Пробел - прыжок | Tab - инвентарь</div>
+            <div>ЛКМ - удалить/убить | ПКМ - поставить блок | T/Enter - чат | F5 - камера</div>
+            <div style="font-size: 12px; color: #aaa;">Подходите к предметам чтобы подобрать</div>
+            <div id="survival-stats" style="margin-top: 10px; display: none;">
+                <div>❤️ Здоровье: <span id="health">100</span>/100</div>
+                <div>🍖 Голод: <span id="hunger">100</span>/100</div>
+                <div style="font-size: 12px; color: #aaa; margin-top: 5px;">Убивайте животных для еды!</div>
+            </div>
+        </div>
+        <div id="camera-mode">📷 Вид: От первого лица</div>
+        <div id="crosshair"></div>
+        <div id="toolbar">
+            <div class="tool-slot active" data-block="0">
+                <div style="width: 40px; height: 40px; background: #8B4513;"></div>
+            </div>
+            <div class="tool-slot" data-block="1">
+                <div style="width: 40px; height: 40px; background: #808080;"></div>
+            </div>
+            <div class="tool-slot" data-block="2">
+                <div style="width: 40px; height: 40px; background: #228B22;"></div>
+            </div>
+            <div class="tool-slot" data-block="3">
+                <div style="width: 40px; height: 40px; background: #FF0000;"></div>
+            </div>
+            <div class="tool-slot" data-block="4">
+                <div style="width: 40px; height: 40px; background: #4169E1;"></div>
+            </div>
+        </div>
+        <div id="chat-container">
+            <div id="chat-messages"></div>
+            <div id="chat-input-container">
+                <input type="text" id="chat-input" placeholder="Введите сообщение... (Enter для отправки, Esc для отмены)" maxlength="100">
+            </div>
+        </div>
+        <div id="inventory" class="hidden">
+            <h2>Инвентарь</h2>
+            <div id="inventory-grid"></div>
+            <div id="inventory-info">Нажми Tab чтобы закрыть | Клик для выбора блока</div>
+        </div>
+        <div id="multiplayer-panel">
+            <h3>🌐 Мультиплеер</h3>
+            <div id="nickname-section">
+                <p>Введите ваш никнейм:</p>
+                <input type="text" id="nickname-input" placeholder="Ваш никнейм" maxlength="20">
+                <button id="set-nickname-btn">Продолжить</button>
+            </div>
+            <div id="room-section" style="display: none;">
+                <div id="create-room-section">
+                    <p>Создайте комнату и поделитесь ID с другом:</p>
+                    <button id="create-room-btn">Создать комнату</button>
+                    <div id="my-peer-id" style="display: none;">
+                        Ваш ID: <span id="peer-id-text"></span>
+                        <button onclick="copyPeerId()" style="margin-top: 10px; width: auto; padding: 5px 15px;">Копировать ID</button>
+                    </div>
+                </div>
+                <div style="margin: 20px 0; text-align: center; color: #666;">ИЛИ</div>
+                <div id="join-room-section">
+                    <p>Введите ID комнаты друга:</p>
+                    <input type="text" id="peer-id-input" placeholder="Введите ID комнаты">
+                    <button id="join-room-btn">Присоединиться</button>
+                </div>
+            </div>
+            <button id="close-mp-panel" style="background: #e74c3c; margin-top: 20px;">Закрыть</button>
+        </div>
+        <div id="player-info">
+            <div><span class="label">👤 Никнейм:</span> <span class="value" id="player-nickname-display">-</span></div>
+        </div>
+        <div id="instructions">
+            <h2>Блочный Мир 3D</h2>
+            <div id="nickname-entry" style="display: block;">
+                <p style="font-size: 18px; margin-bottom: 20px;">Введите ваш никнейм:</p>
+                <input type="text" id="player-nickname-input" placeholder="Ваш никнейм" maxlength="20" style="width: 300px; padding: 10px; font-size: 16px; border: 2px solid #4a90e2; border-radius: 5px; background: rgba(255,255,255,0.9);">
+                <button id="continue-btn" style="margin-top: 20px;">Продолжить</button>
+            </div>
+            <div id="mode-selection" style="display: none;">
+                <p>Выберите режим игры:</p>
+                <div style="display: flex; gap: 20px; justify-content: center; margin-top: 30px;">
+                    <button id="creative-mode" style="background: #4a90e2; padding: 20px 40px;">
+                        <div style="font-size: 24px; margin-bottom: 10px;">🎨</div>
+                        <div>Творческий</div>
+                        <div style="font-size: 12px; margin-top: 5px; opacity: 0.8;">Полёт, бессмертие</div>
+                    </button>
+                    <button id="survival-mode" style="background: #e74c3c; padding: 20px 40px;">
+                        <div style="font-size: 24px; margin-bottom: 10px;">⚔️</div>
+                        <div>Выживание</div>
+                        <div style="font-size: 12px; margin-top: 5px; opacity: 0.8;">Здоровье, голод</div>
+                    </button>
+                </div>
+                <div id="game-info" style="margin-top: 30px; display: none;">
+                    <p>WASD - движение | Пробел - прыжок | Tab - инвентарь | F5 - камера</p>
+                    <p>ЛКМ - удалить блок | ПКМ - поставить блок</p>
+                    <p id="mode-specific-info"></p>
+                    <button id="start-game" style="margin-top: 20px;">Начать игру</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.0/dist/peerjs.min.js"></script>
+    <script src="roblox.js"></script>
+</body>
+</html>
